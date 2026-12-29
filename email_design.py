@@ -12,7 +12,9 @@ def render_email(body):
             sections.append('<table aria-label="Benefit details" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;border-spacing:0;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;margin:12px 0 24px">' + ''.join(rows) + '</table>')
             rows.clear()
     for line in body.splitlines():
-        if not line.strip():
+        # The plain-text digest indents details; the table layout does not need it.
+        line = line.strip()
+        if not line:
             flush()
             continue
         text = escape(line)

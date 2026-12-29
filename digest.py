@@ -2,6 +2,7 @@
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from email.message import EmailMessage
 import os
 import re
@@ -51,40 +52,65 @@ def render_digest(store, today):
     categories = sorted({r["data"]["category"] for r in records if r["kind"] == "rule"})
     if categories:
         lines.extend(["CASH-BACK COMPARISON", "Example purchase: $100. Cap usage and activation are unknown."])
+    card_comparisons = {}
     for category in categories:
         result = which_card(store, amount="100", category=category, today=today)
         lines.append("\n" + category + (" — conditional" if result["conditional"] else ""))
         if result["winner"]:
             lines.append("Strongest guaranteed return in supplied rules: " + result["winner"]["name"])
         for row in result["results"]:
-            lines.append(f"{row['card']['name']}: ${row['minimum']}–${row['maximum']}")
-            if row["conditions"]:
-                lines.append("Conditions: " + "; ".join(row["conditions"]))
-            if row["flags"]:
-                lines.append("Review: " + ", ".join(row["flags"]))
-            lines.append("Source: " + row["evidence"]["source_url"])
+            key = (row["card"]["name"], row["card"]["issuer"])
+            card_comparisons.setdefault(key, []).append(
+                f"{category}: ${row['minimum']}–${row['maximum']}" +
+                ((" (" + "; ".join(row["conditions"]) + ")") if row["conditions"] else "") +
+                ((" [Review: " + ", ".join(row["flags"]) + "]") if row["flags"] else "")
+            )
+    for (name, issuer), details in sorted(card_comparisons.items()):
+        lines.append(name + " / " + issuer + ": " + " · ".join(details))
     lines.extend(["", "OFFERS & SOURCE RECORDS"])
     if not records:
         lines.append("No saved rules or offers yet.")
+    by_card = {}
+    unique_records = set()
     for record in records:
         data = record["data"]
-        card = cards[record["card_id"]]
-        lines.extend(["", card["name"] + " / " + card["issuer"],
-                      (data["title"] if record["kind"] == "offer" else data["category"] + " reward rule")])
-        if record["kind"] == "offer":
-            expiry = data["expires_on"]
-            lines.append("Expires: " + (expiry or "Unknown"))
-            if expiry and today.isoformat() <= expiry <= (today + timedelta(days=7)).isoformat():
-                lines.append("EXPIRING WITHIN SEVEN DAYS")
-            lines.append(data["terms"])
-        if record["flags"]:
-            lines.append("Review: " + ", ".join(record["flags"]))
-        lines.extend(["Source: " + data["source_url"], "Effective: " + (data["effective_date"] or "Unknown; verify applicability"),
-                      "Last checked: " + data["last_checked_date"]])
-        cap = "Unknown" if not data["cap_known"] else "Uncapped" if data["earning_cap"] is None else "$" + data["earning_cap"] + " / " + data["cap_period"]
-        lines.append(("Reward cap: " if record["kind"] == "offer" else "Eligible-spend cap: ") + cap)
-        activation = {True: "Required", False: "Not required", None: "Unknown"}[data["activation_required"]]
-        lines.append("Activation: " + activation + ". " + data["activation_details"])
+        # Multiple identical captures for one card are one digest detail. Distinct
+        # source records and differing terms remain visible with their own citation.
+        identity = (record["card_id"], record["kind"], tuple(sorted(data.items())))
+        if identity in unique_records:
+            continue
+        unique_records.add(identity)
+        by_card.setdefault(record["card_id"], []).append(record)
+    for card_id, card_records in by_card.items():
+        card = cards[card_id]
+        lines.extend(["", card["name"] + " / " + card["issuer"]])
+        shared = {}
+        for record in card_records:
+            data = record["data"]
+            if record["kind"] == "rule":
+                rate = format((Decimal(data["rate"]) * 100).normalize(), "f")
+                base = format((Decimal(data["base_rate"]) * 100).normalize(), "f")
+                detail = f"{data['category']}: {rate}% cash back (base {base}%)"
+                cap = "Unknown" if not data["cap_known"] else "Uncapped" if data["earning_cap"] is None else "$" + data["earning_cap"] + " / " + data["cap_period"]
+                shared.setdefault(("Eligible-spend cap", cap), None)
+            else:
+                detail = data["title"]
+            lines.append("• " + detail)
+            if record["kind"] == "offer":
+                expiry = data["expires_on"]
+                lines.append("  Expires: " + (expiry or "Unknown"))
+                if expiry and today.isoformat() <= expiry <= (today + timedelta(days=7)).isoformat():
+                    lines.append("  EXPIRING WITHIN SEVEN DAYS")
+                lines.append("  Terms: " + data["terms"])
+            if record["flags"]:
+                shared.setdefault(("Review", ", ".join(record["flags"])), None)
+            shared.setdefault(("Source", data["source_url"]), None)
+            activation = {True: "Required", False: "Not required", None: "Unknown"}[data["activation_required"]]
+            shared.setdefault(("Activation", activation + ". " + data["activation_details"]), None)
+            shared.setdefault(("Effective", (data["effective_date"] or "Unknown; verify applicability") +
+                               " · Last checked: " + data["last_checked_date"]), None)
+        for (label, value) in shared:
+            lines.append("  " + label + ": " + value)
     result = "\n".join(lines)
     # Validate the complete outbound body too. No input or provider errors logged.
     return safe_text(result, maximum=200000)
