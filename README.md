@@ -114,6 +114,10 @@ the week. A persistent weekly claim prevents concurrent or repeated sends.
 Failed/interrupted delivery is marked uncertain and is not automatically retried,
 since the mail server might already have accepted it. Inspect the mailbox first.
 
+The email is on by default. To stop it on one machine, set `DIGEST_ENABLED=false`
+in that machine's `.env` (`0`, `no`, and `off` also work). The hourly job's Gmail
+import and the preview command keep working.
+
 Emails contain styled HTML tables, highlighted review/expiry notices, clickable
 sources, and a complete plain-text alternative. All source text is HTML-escaped.
 No remote images or tracking pixels are included.

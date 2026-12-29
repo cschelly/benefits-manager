@@ -7,6 +7,7 @@ from pathlib import Path
 KEYS = frozenset({
     "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "SMTP_HOST", "SMTP_PORT",
     "SMTP_USERNAME", "SMTP_SECRET", "DIGEST_FROM", "DIGEST_TO", "DIGEST_TIMEZONE",
+    "DIGEST_ENABLED",
 })
 
 

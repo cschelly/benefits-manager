@@ -133,6 +133,11 @@ def send_due(store, now, config, send=smtp_send):
     return "sent"
 
 
+def digest_enabled():
+    """The weekly email is on unless DIGEST_ENABLED is explicitly turned off."""
+    return os.environ.get("DIGEST_ENABLED", "").strip().lower() not in {"false", "0", "no", "off"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", default="data/benefits.sqlite3")
@@ -148,11 +153,13 @@ def main():
         if not args.send_due and not args.watch:
             print(render_digest(store, datetime.now(timezone).date()))
             return
-        config = MailConfig.from_env()
+        # Disabling the email leaves the Gmail import below running.
+        config = MailConfig.from_env() if digest_enabled() else None
         while True:
-            status = send_due(store, datetime.now(timezone), config)
-            if status not in ("not due", "already sent"):
-                print(status, flush=True)
+            if config:
+                status = send_due(store, datetime.now(timezone), config)
+                if status not in ("not due", "already sent"):
+                    print(status, flush=True)
             if not args.watch:
                 return
             time.sleep(60)
