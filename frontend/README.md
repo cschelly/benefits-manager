@@ -23,6 +23,10 @@ never add them here or expose them through `NEXT_PUBLIC_` variables.
 
 ## Verification
 
+`pnpm test` uses the ignored local suite in `.local/tests/`. It is only
+available in this workspace, not in a fresh clone. The other checks use
+tracked project files.
+
 ```sh
 pnpm test
 pnpm exec tsc --noEmit
