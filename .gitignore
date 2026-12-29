@@ -16,7 +16,7 @@ dist/
 .env
 .env.*
 !.env.example
-data/
+/data/
 uploads/
 *.db
 *.db-*
@@ -38,4 +38,10 @@ out/
 .pnpm-store/
 
 # Private source documents supplied for local benefits imports
-benefits/
+/benefits/
+
+# Local-only tests, scratch documents, and review artifacts
+.local/
+
+# Personal card list, kept on this computer only
+/verified_cashback.py

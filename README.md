@@ -146,7 +146,7 @@ cannot be established from SMTP acceptance alone.
 ## Verification and acceptance
 
 ```sh
-python3 -m unittest -q
+.venv/bin/python -m unittest discover -s .local/tests/python -q
 cd frontend
 pnpm test
 pnpm exec tsc --noEmit
@@ -239,3 +239,68 @@ an explicit list of unranked cards. Points and miles are not assigned cash value
 Use the cap/eligibility controls to confirm the highest category for top-category cards,
 the selected category for choose-your-category cards, and remaining eligible spend.
 For a shared cap, enter total spend across all categories sharing that cap.
+
+### Weekly Gmail offer import
+
+Use a separate Gmail inbox only for forwarded offers. Configure
+`GMAIL_IMPORT_USERNAME` and `GMAIL_IMPORT_SECRET` in the ignored local `.env`.
+The secret must be a Google app password belonging to that inbox, not the digest
+sender's password. The importer reads Inbox over TLS without marking mail read,
+deleting messages, opening links, fetching images, or processing attachments.
+
+The existing digest scheduler checks for a Gmail scan from Monday at 08:00 in
+`DIGEST_TIMEZONE`, before the 09:00 digest. Missed runs catch up when the Mac is
+awake, online and logged in. Completed scans are deduplicated by week; failed
+extractions retry on the next hourly check. Each run handles up to 50 new emails;
+a backlog continues on subsequent checks. Keep emails in Inbox until imported.
+
+Run an additional scan manually from the project folder:
+
+```sh
+.venv/bin/python gmail_import.py --now
+```
+
+Sanitized subject/body text is sent to Anthropic/Sonnet for extraction. Forwarded
+headers, personalized links and detected account identifiers are removed first.
+Raw messages and credentials are never saved to logs. Sanitized text and extracted
+offer drafts are stored in the local SQLite `gmail_imports` table. Review them in
+**Offers & Rules → Gmail offer inbox**: select the card, correct the terms and
+save. Saved offers appear in merchant searches and digests; drafts never enter
+reward calculations. Unknown dates stay unknown, and no offer is activated.
+Attachments, image-only offers, unsupported messages, and ambiguous card matches
+require review of the original in Gmail. Review notes identify extraction failures.
+
+The sender-provided email content is untrusted. The model cannot execute code,
+browse, activate offers or calculate rewards. Always check extracted thresholds,
+expiry, exclusions and activation against the original email. Forward only offer
+emails to this dedicated account, not statements or other personal messages.
+
+Gmail parsing includes both plain text and HTML alternatives, image descriptions,
+and local OCR of up to eight embedded PNG/JPEG/GIF/WebP images. Raw HTML is never
+rendered in the app. The local text preview is sanitized, and only sanitized text
+is sent to Sonnet. Remote images are not fetched; an email that links to issuer
+login or remotely hosted offer images is kept as an **Offer notification**, with
+instructions to check the issuer or supply a redacted screenshot. Notifications
+are searchable but are not included in calculated savings. Recognized account
+security notifications skip AI extraction.
+
+For embedded-image OCR on macOS, build the small Apple Vision helper once:
+
+```sh
+swiftc -module-cache-path /tmp/benefits-swift-cache email_ocr.swift -o data/email-ocr
+```
+
+The ignored executable stays local. Original image bytes pass through memory,
+not files, and OCR output is sanitized before storage. If OCR is unavailable or
+fails, the email stays visible with a review note. Existing emails without drafts
+are reprocessed once when the parser version changes; existing drafts and saved
+records are preserved. Use `gmail_import.py --now` to apply an upgrade immediately.
+
+### Local-only files
+
+Tests are kept locally in `.local/tests/python/` and `frontend/.local/tests/`;
+these folders are intentionally ignored and are not available in a fresh clone.
+Use `.local/` for scratch documents and review artifacts. Private imported
+documents remain in ignored `benefits/`, and runtime databases, OCR binaries,
+logs and import reviews remain in ignored `data/`. Credentials stay in ignored
+`.env`; `.env.example` is the shareable configuration template.

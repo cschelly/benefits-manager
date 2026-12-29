@@ -11,6 +11,7 @@ from document_import import read_document
 from privacy import InputError, safe_text
 from service import which_card
 from storage import Store
+from gmail_import import inbox as gmail_inbox, accept_draft
 
 STATIC = Path(__file__).parent / "static"
 
@@ -57,6 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/state":
             return self.reply(200, {"cards": self.server.store.cards(),
                                     "document_reviews": self.server.store.document_reviews(),
+                                    "gmail_imports": gmail_inbox(self.server.store),
                                     "records": self.server.store.records(today=date.today()), "token": self.server.token})
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -98,6 +100,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/demo":
                 seed_demo(store)
                 result = {"ok": True}
+            elif self.path == "/api/gmail/accept":
+                result = {"id": accept_draft(store, payload.get("message_key"), payload.get("index"), payload.get("card_id"), payload.get("data"))}
             elif self.path == "/api/records":
                 result = {"id": store.add_record(payload.get("card_id"), payload.get("kind"), payload.get("data"))}
             elif self.path == "/api/extract":

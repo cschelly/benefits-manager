@@ -5,6 +5,7 @@ from decimal import Decimal
 from calculator import Card, Rule, recommend
 from privacy import InputError, safe_text
 from records import decimal_text
+from merchant_search import matching_evidence
 
 
 def which_card(store, *, amount, category, today, state=None, question=None):
@@ -14,7 +15,9 @@ def which_card(store, *, amount, category, today, state=None, question=None):
     if state is not None and not isinstance(state, dict):
         raise InputError("Invalid cap and activation state")
     cards = {c["id"]: Card(c["name"], c["issuer"]) for c in store.cards()}
-    records = [r for r in store.records(today=today) if r["kind"] == "rule"]
+    all_records = store.records(today=today)
+    matches = matching_evidence(store, question, cards, all_records, today)
+    records = [r for r in all_records if r["kind"] == "rule"]
     requested = sorted({r["data"]["category"] for r in records
                         if question and re.search(r"(?<!\w)" + re.escape(r["data"]["category"]) + r"(?!\w)", question, re.I)})
     aliases = {"groceries": r"grocer(?:y|ies)|supermarkets?", "dining": r"dining|restaurants?",
@@ -94,8 +97,8 @@ def which_card(store, *, amount, category, today, state=None, question=None):
         winner = None
     scope = (f"Comparing {len(comparisons)} of {len(cards)} cards using available cash-back rules. "
              "Points, miles and cards without supported rules are not ranked. " if missing else "")
-    return {"comparisons": comparisons, "leaders": leaders, "interpreted_category": interpreted,
+    return {"matching_offers": matches, "comparisons": comparisons, "leaders": leaders, "interpreted_category": interpreted,
             "winner": {"name": winner.name, "issuer": winner.issuer} if winner else None,
             "conditional": computed["conditional"] or winner is None,
             "results": rows, "amount": str(amount), "category": category, "missing_rules": missing,
-            "message": question_note + scope + ("Amounts assume the cited terms apply to your card. Review the conditions and sources below." if rows else "No supported cash-back rules are available yet. Imported reference documents alone cannot calculate rewards.")}
+            "message": ("Matching offers or source mentions are shown above. They are not included in cash-back totals; confirm applicability before choosing a card. " if matches else "") + question_note + scope + ("Amounts assume the cited terms apply to your card. Review the conditions and sources below." if rows else "No supported cash-back rules are available yet. Imported reference documents alone cannot calculate rewards.")}

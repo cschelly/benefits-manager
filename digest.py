@@ -49,6 +49,11 @@ def render_digest(store, today):
     cards = {c["id"]: c for c in store.cards()}
     lines = ["Your weekly card-benefits digest", today.isoformat(), "",
              "Check the conditions before purchase. Offers are tracked separately and are not added to cash-back estimates.", ""]
+    from gmail_import import inbox
+    pending = sum(1 for mail in inbox(store) if not mail["data"]["drafts"] or any(
+        not draft.get("saved_record_id") for draft in mail["data"]["drafts"]))
+    if pending:
+        lines.extend([f"Gmail: {pending} imported emails need review in Offers & Rules → Gmail offer inbox.", ""])
     categories = sorted({r["data"]["category"] for r in records if r["kind"] == "rule"})
     if categories:
         lines.extend(["CASH-BACK COMPARISON", "Example purchase: $100. Cap usage and activation are unknown."])
@@ -182,6 +187,16 @@ def main():
         # Disabling the email leaves the Gmail import below running.
         config = MailConfig.from_env() if digest_enabled() else None
         while True:
+            # The existing hourly LaunchAgent checks imports from Monday 08:00,
+            # then the digest from 09:00. Each job owns its weekly deduplication.
+            if os.environ.get("GMAIL_IMPORT_USERNAME") and os.environ.get("GMAIL_IMPORT_SECRET"):
+                try:
+                    from gmail_import import run as import_gmail
+                    imported = import_gmail(store, datetime.now(timezone))
+                    if imported["status"] == "scanned":
+                        print("Gmail scan: " + str(imported.get("imported", 0)) + " emails queued; " + str(imported.get("retry", 0)) + " retries.", flush=True)
+                except Exception:
+                    print("Gmail scan failed; will retry on the next scheduler check.", flush=True)
             if config:
                 status = send_due(store, datetime.now(timezone), config)
                 if status not in ("not due", "already sent"):
