@@ -4,6 +4,18 @@ A local personal tool for comparing cash-back rewards, capturing pasted offers,
 tracking expiry, and receiving a weekly email digest. Cards contain **name and
 issuer only**. Never enter payment credentials. No bank connection is used.
 
+## Try the public demo
+
+https://benefits.christinamarie.dev runs the benefits pages with made-up cards. It
+is a static site: a browser copy of the calculator (`frontend/demo/engine.ts`)
+answers every request, so it has no server, database, keys or AI calls, and
+whatever a visitor types stays in their browser tab. The full app below is separate.
+
+From `frontend`, `pnpm build:demo` builds it and `pnpm check:demo` compares its
+answers with the Python app on random cases (needs the `.venv` below). Cloudflare
+settings: root directory `frontend`, build command `pnpm run build:demo`, deploy
+command `npx wrangler deploy --config demo/wrangler.jsonc`.
+
 ## Start the app
 
 Requires Python 3.10+ and Node/pnpm for the Next.js frontend.

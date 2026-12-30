@@ -6,6 +6,8 @@
     "dev": "next dev --webpack --hostname 127.0.0.1 --port 3001",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3001",
+    "build:demo": "next build demo",
+    "check:demo": "node --experimental-strip-types demo/check-parity.mjs",
     "lint": "eslint",
     "test": "node --experimental-strip-types --test .local/tests/*.test.mjs"
   },
